@@ -12,7 +12,8 @@ class NextcloudCalendarsAccountCapability extends CalendarsAccountCapability
         parent::__construct();
 
         $options = $this->getProperties();
-        $options['maxDateTime'] = "2100-12-31T23:59:59";
+        $options['minDateTime'] = "1970-01-01T00:00:00Z";
+        $options['maxDateTime'] = "2100-12-31T23:59:59Z";
 
         $this->capabilities = $options;
     }
