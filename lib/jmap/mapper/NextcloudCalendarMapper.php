@@ -15,6 +15,7 @@ class NextcloudCalendarMapper extends AbstractMapper
             $adapter->setName($calendar->getName());
             $adapter->setDescription($calendar->getDescription());
             $adapter->setColor($calendar->getColor());
+            $adapter->setShareWith($calendar->getShareWith());
 
             array_push($map, array($id => $adapter->getCalendarAsProperties()));
         }
@@ -36,6 +37,7 @@ class NextcloudCalendarMapper extends AbstractMapper
             $jmapCalendar->setColor($adapter->getColor());
             $jmapCalendar->setSortOrder($adapter->getSortOrder());
             $jmapCalendar->setIsVisible($adapter->getIsVisible());
+            $jmapCalendar->setShareWith($adapter->getShareWith());
 
             array_push($list, $jmapCalendar);
         }

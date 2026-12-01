@@ -3,17 +3,21 @@
 namespace OpenXPort\DataAccess;
 
 use OCA\DAV\CardDAV\CardDavBackend;
+use OCA\DAV\CardDAV\Sharing\Service as AddressBookSharingService;
+use OCA\DAV\DAV\Sharing\Backend as SharingBackend;
 use OCP\IUserSession;
 
 class NextcloudAddressbookDataAccess extends AbstractDataAccess
 {
     private $backend;
+    private $sharingService;
     private $logger;
     private $principalUri;
 
-    public function __construct(CardDavBackend $backend, IUserSession $userSession)
+    public function __construct(CardDavBackend $backend, IUserSession $userSession, AddressBookSharingService $sharingService = null)
     {
         $this->backend = $backend;
+        $this->sharingService = $sharingService;
         $this->logger = \OpenXPort\Util\Logger::getInstance();
 
         $user = $userSession->getUser();
@@ -43,9 +47,89 @@ class NextcloudAddressbookDataAccess extends AbstractDataAccess
         // getName() expects the '{DAV:}displayname' key, matching get().
         foreach ($addressbooks as &$addressbook) {
             $addressbook['{DAV:}displayname'] = $addressbook['displayname'];
+            $addressbook['shareWith'] = $this->buildShareWithMap((int)$addressbook['id']);
         }
 
         return $addressbooks;
+    }
+
+    // Returns null if the address book is not shared with anyone.
+    private function buildShareWithMap(int $resourceId)
+    {
+        if ($this->sharingService === null) {
+            return null;
+        }
+
+        $shares = $this->sharingService->getShares($resourceId);
+        if (empty($shares)) {
+            return null;
+        }
+
+        $shareWith = [];
+        foreach ($shares as $share) {
+            if (!$this->isUserPrincipal($share['principaluri'])) {
+                // Group/circle shares don't map to a single user id, skip them.
+                continue;
+            }
+
+            $uid = $this->uidFromPrincipalUri($share['principaluri']);
+            $access = (int)$share['access'];
+
+            $shareWith[$uid] = [
+                'mayRead' => true,
+                'mayWrite' => $access === SharingBackend::ACCESS_READ_WRITE,
+                'mayShare' => false,
+                'mayDelete' => false,
+            ];
+        }
+
+        return empty($shareWith) ? null : $shareWith;
+    }
+
+    private function applyShareWith(int $resourceId, $shareWith)
+    {
+        if ($this->sharingService === null) {
+            return;
+        }
+
+        $userManager = \OC::$server->get(\OCP\IUserManager::class);
+
+        $existingShares = $this->sharingService->getShares($resourceId);
+        $existingUids = [];
+        foreach ($existingShares as $share) {
+            if ($this->isUserPrincipal($share['principaluri'])) {
+                $existingUids[$this->uidFromPrincipalUri($share['principaluri'])] = true;
+            }
+        }
+
+        $shareWith = (array)($shareWith ?? []);
+
+        foreach ($shareWith as $uid => $rights) {
+            if (!$userManager->userExists($uid)) {
+                $this->logger->warning("Cannot share address book $resourceId with unknown user: $uid");
+                continue;
+            }
+
+            $rights = (array)$rights;
+            $access = !empty($rights['mayWrite']) ? SharingBackend::ACCESS_READ_WRITE : SharingBackend::ACCESS_READ;
+            $this->sharingService->shareWith($resourceId, 'principals/users/' . $uid, $access);
+            unset($existingUids[$uid]);
+        }
+
+        foreach (array_keys($existingUids) as $uid) {
+            $this->sharingService->deleteShare($resourceId, 'principals/users/' . $uid);
+        }
+    }
+
+    private function isUserPrincipal(string $principalUri)
+    {
+        return strpos($principalUri, 'principals/users/') === 0;
+    }
+
+    private function uidFromPrincipalUri(string $principalUri)
+    {
+        $parts = explode('/', $principalUri);
+        return end($parts);
     }
 
     public function get($ids, $accountId = null)
@@ -61,8 +145,9 @@ class NextcloudAddressbookDataAccess extends AbstractDataAccess
         
         foreach ($ids as $id) {
             $addressbook = $this->backend->getAddressBookById($id);
-            
+
             if ($addressbook && $addressbook['principaluri'] === $this->principalUri) {
+                $addressbook['shareWith'] = $this->buildShareWithMap((int)$addressbook['id']);
                 $result[$id] = $addressbook;
             } else {
                 $this->logger->warning("Address book not found or access denied: " . $id);
@@ -111,7 +196,16 @@ class NextcloudAddressbookDataAccess extends AbstractDataAccess
             } else {
                 $name = $bookToCreate['uri'];
                 unset($bookToCreate['uri']);
-                $bookMap[$creationId] = $this->backend->createAddressBook($this->principalUri, $name, $bookToCreate);
+
+                $shareWith = $bookToCreate['shareWith'] ?? null;
+                unset($bookToCreate['shareWith']);
+
+                $newId = $this->backend->createAddressBook($this->principalUri, $name, $bookToCreate);
+                $bookMap[$creationId] = $newId;
+
+                if ($shareWith !== null) {
+                    $this->applyShareWith((int)$newId, $shareWith);
+                }
             }
         }
 
@@ -213,11 +307,17 @@ class NextcloudAddressbookDataAccess extends AbstractDataAccess
                     }
                 }
 
+                $sharesUpdated = false;
+                if (array_key_exists('shareWith', $data)) {
+                    $this->applyShareWith((int)$id, $data['shareWith']);
+                    $sharesUpdated = true;
+                }
+
                 if (!empty($mutations)) {
                     $propPatch = new \Sabre\DAV\PropPatch($mutations);
                     $this->backend->updateAddressBook($id, $propPatch);
                     $propPatch->commit();
-                    
+
                     $propPatchResult = $propPatch->getResult();
                     $allSucceeded = true;
                     foreach ($propPatchResult as $prop => $code) {
@@ -225,10 +325,10 @@ class NextcloudAddressbookDataAccess extends AbstractDataAccess
                             $allSucceeded = false;
                         }
                     }
-                    
+
                     $addressbookMap[$id] = $allSucceeded;
                 } else {
-                    $addressbookMap[$id] = false;
+                    $addressbookMap[$id] = $sharesUpdated;
                 }
             } catch (\Exception $e) {
                 $this->logger->error("Failed to update address book $id: " . $e->getMessage());

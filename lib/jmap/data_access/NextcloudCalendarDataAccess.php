@@ -3,17 +3,21 @@
 namespace OpenXPort\DataAccess;
 
 use OCA\DAV\CalDAV\CalDavBackend;
+use OCA\DAV\CalDAV\Sharing\Service as CalendarSharingService;
+use OCA\DAV\DAV\Sharing\Backend as SharingBackend;
 use OCP\IUserSession;
 
 class NextcloudCalendarDataAccess extends AbstractDataAccess
 {
     private $backend;
+    private $sharingService;
     private $logger;
     private $principalUri;
 
-    public function __construct(CalDavBackend $backend, IUserSession $userSession)
+    public function __construct(CalDavBackend $backend, IUserSession $userSession, CalendarSharingService $sharingService = null)
     {
         $this->backend = $backend;
+        $this->sharingService = $sharingService;
         $this->logger = \OpenXPort\Util\Logger::getInstance();
 
         $user = $userSession->getUser();
@@ -45,9 +49,94 @@ class NextcloudCalendarDataAccess extends AbstractDataAccess
             $calendar['{DAV:}displayname'] = $calendar['displayname'];
             $calendar['{http://apple.com/ns/ical/}calendar-color'] = $calendar['calendarcolor'];
             $calendar['{http://apple.com/ns/ical/}calendar-order'] = $calendar['calendarorder'];
+            $calendar['shareWith'] = $this->buildShareWithMap((int)$calendar['id']);
         }
 
         return $calendars;
+    }
+
+    // Returns null if the calendar is not shared with anyone.
+    private function buildShareWithMap(int $resourceId)
+    {
+        if ($this->sharingService === null) {
+            return null;
+        }
+
+        $shares = $this->sharingService->getShares($resourceId);
+        if (empty($shares)) {
+            return null;
+        }
+
+        $shareWith = [];
+        foreach ($shares as $share) {
+            if (!$this->isUserPrincipal($share['principaluri'])) {
+                // Group/circle shares don't map to a single user id, skip them.
+                continue;
+            }
+
+            $uid = $this->uidFromPrincipalUri($share['principaluri']);
+            $access = (int)$share['access'];
+
+            $shareWith[$uid] = [
+                'mayReadFreeBusy' => true,
+                'mayReadItems' => true,
+                'mayWriteAll' => $access === SharingBackend::ACCESS_READ_WRITE,
+                'mayWriteOwn' => $access === SharingBackend::ACCESS_READ_WRITE,
+                'mayUpdatePrivate' => $access === SharingBackend::ACCESS_READ_WRITE,
+                'mayRSVP' => true,
+                'mayShare' => false,
+                'mayDelete' => false,
+            ];
+        }
+
+        return empty($shareWith) ? null : $shareWith;
+    }
+
+    private function applyShareWith(int $resourceId, $shareWith)
+    {
+        if ($this->sharingService === null) {
+            return;
+        }
+
+        $userManager = \OC::$server->get(\OCP\IUserManager::class);
+
+        $existingShares = $this->sharingService->getShares($resourceId);
+        $existingUids = [];
+        foreach ($existingShares as $share) {
+            if ($this->isUserPrincipal($share['principaluri'])) {
+                $existingUids[$this->uidFromPrincipalUri($share['principaluri'])] = true;
+            }
+        }
+
+        $shareWith = (array)($shareWith ?? []);
+
+        foreach ($shareWith as $uid => $rights) {
+            if (!$userManager->userExists($uid)) {
+                $this->logger->warning("Cannot share calendar $resourceId with unknown user: $uid");
+                continue;
+            }
+
+            $rights = (array)$rights;
+            $mayWrite = !empty($rights['mayWriteAll']) || !empty($rights['mayWriteOwn']);
+            $access = $mayWrite ? SharingBackend::ACCESS_READ_WRITE : SharingBackend::ACCESS_READ;
+            $this->sharingService->shareWith($resourceId, 'principals/users/' . $uid, $access);
+            unset($existingUids[$uid]);
+        }
+
+        foreach (array_keys($existingUids) as $uid) {
+            $this->sharingService->deleteShare($resourceId, 'principals/users/' . $uid);
+        }
+    }
+
+    private function isUserPrincipal(string $principalUri)
+    {
+        return strpos($principalUri, 'principals/users/') === 0;
+    }
+
+    private function uidFromPrincipalUri(string $principalUri)
+    {
+        $parts = explode('/', $principalUri);
+        return end($parts);
     }
 
     public function get($ids, $accountId = null)
@@ -63,8 +152,9 @@ class NextcloudCalendarDataAccess extends AbstractDataAccess
         
         foreach ($ids as $id) {
             $calendar = $this->backend->getCalendarById($id);
-            
+
             if ($calendar && $calendar['principaluri'] === $this->principalUri) {
+                $calendar['shareWith'] = $this->buildShareWithMap((int)$calendar['id']);
                 $result[$id] = $calendar;
             } else {
                 $this->logger->warning("Calendar not found or access denied: " . $id);
@@ -122,10 +212,17 @@ class NextcloudCalendarDataAccess extends AbstractDataAccess
                 $calendarToCreate["{DAV:}displayname"] = $name;
             }
 
+            $shareWith = $calendarToCreate['shareWith'] ?? null;
+            unset($calendarToCreate['shareWith']);
+
             $uri = $this->stripInvalidCharactersFromUri($name);
 
             $newId = $this->backend->createCalendar($this->principalUri, $uri, $calendarToCreate);
             $calendarMap[$creationId] = (string)$newId;
+
+            if ($shareWith !== null) {
+                $this->applyShareWith((int)$newId, $shareWith);
+            }
         }
 
         return $calendarMap;
@@ -270,11 +367,17 @@ class NextcloudCalendarDataAccess extends AbstractDataAccess
                     }
                 }
 
+                $sharesUpdated = false;
+                if (array_key_exists('shareWith', $data)) {
+                    $this->applyShareWith((int)$id, $data['shareWith']);
+                    $sharesUpdated = true;
+                }
+
                 if (!empty($mutations)) {
                     $propPatch = new \Sabre\DAV\PropPatch($mutations);
                     $this->backend->updateCalendar($id, $propPatch);
                     $propPatch->commit();
-                    
+
                     $propPatchResult = $propPatch->getResult();
                     $allSucceeded = true;
                     foreach ($propPatchResult as $prop => $code) {
@@ -282,10 +385,10 @@ class NextcloudCalendarDataAccess extends AbstractDataAccess
                             $allSucceeded = false;
                         }
                     }
-                    
+
                     $calendarMap[$id] = $allSucceeded;
                 } else {
-                    $calendarMap[$id] = false;
+                    $calendarMap[$id] = $sharesUpdated;
                 }
             } catch (\Exception $e) {
                 $this->logger->error("Failed to update calendar $id: " . $e->getMessage());

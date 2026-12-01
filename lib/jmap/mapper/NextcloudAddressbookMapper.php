@@ -15,6 +15,7 @@ class NextcloudAddressbookMapper extends AbstractMapper
             $adapter->setAddressbook([]);
             $adapter->setName($book->name);
             $adapter->setDescription($book->description);
+            $adapter->setShareWith($book->shareWith ?? null);
 
             array_push($map, array($id => $adapter->getAddressbookAsProperties()));
         }
@@ -34,6 +35,7 @@ class NextcloudAddressbookMapper extends AbstractMapper
             $jmapAddressbook->setName($adapter->getName());
             $jmapAddressbook->setDescription($adapter->getDescription());
             $jmapAddressbook->setIsDefault($adapter->getUri() === CardDavBackend::PERSONAL_ADDRESSBOOK_URI);
+            $jmapAddressbook->setShareWith($adapter->getShareWith());
 
             array_push($list, $jmapAddressbook);
         }

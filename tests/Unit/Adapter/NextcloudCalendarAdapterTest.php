@@ -69,4 +69,23 @@ class NextcloudCalendarAdapterTest extends TestCase
 
         $this->assertSame('mytestcal', $adapter->getName());
     }
+
+    public function testGetShareWithReturnsNullWhenUnset(): void
+    {
+        $adapter = new NextcloudCalendarAdapter();
+        $adapter->setCalendar(['id' => 'c1']);
+
+        $this->assertNull($adapter->getShareWith());
+    }
+
+    public function testSetShareWithIsReturnedByGetShareWith(): void
+    {
+        $adapter = new NextcloudCalendarAdapter();
+        $adapter->setCalendar(['id' => 'c1']);
+
+        $shareWith = ['seconduser' => ['mayWriteAll' => true]];
+        $adapter->setShareWith($shareWith);
+
+        $this->assertSame($shareWith, $adapter->getShareWith());
+    }
 }

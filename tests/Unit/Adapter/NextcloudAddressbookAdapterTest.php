@@ -42,4 +42,23 @@ class NextcloudAddressbookAdapterTest extends TestCase
 
         $this->assertSame('mytestbook', $adapter->getName());
     }
+
+    public function testGetShareWithReturnsNullWhenUnset(): void
+    {
+        $adapter = new NextcloudAddressbookAdapter();
+        $adapter->setAddressbook(['id' => '4']);
+
+        $this->assertNull($adapter->getShareWith());
+    }
+
+    public function testSetShareWithIsReturnedByGetShareWith(): void
+    {
+        $adapter = new NextcloudAddressbookAdapter();
+        $adapter->setAddressbook(['id' => '4']);
+
+        $shareWith = ['seconduser' => ['mayWrite' => true]];
+        $adapter->setShareWith($shareWith);
+
+        $this->assertSame($shareWith, $adapter->getShareWith());
+    }
 }

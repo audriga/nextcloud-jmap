@@ -14,6 +14,7 @@ class NextcloudCalendarAdapter extends AbstractAdapter
             "uri" => $this->calendar["uri"],
             "{" . CalDAVPlugin::NS_CALDAV . "}calendar-description" => $this->calendar["description"] ?? null,
             "{http://apple.com/ns/ical/}calendar-color" => $this->calendar["{http://apple.com/ns/ical/}calendar-color"] ?? null,
+            "shareWith" => $this->calendar["shareWith"] ?? null,
         ]);
     }
 
@@ -67,5 +68,15 @@ class NextcloudCalendarAdapter extends AbstractAdapter
     {
         $isVisible = $this->calendar["{http://owncloud.org/ns}calendar-enabled"] ?? null;
         return $isVisible === null ? null : (bool)$isVisible;
+    }
+
+    public function getShareWith()
+    {
+        return $this->calendar["shareWith"] ?? null;
+    }
+
+    public function setShareWith($shareWith)
+    {
+        $this->calendar["shareWith"] = $shareWith;
     }
 }

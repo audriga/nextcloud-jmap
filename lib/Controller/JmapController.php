@@ -13,6 +13,8 @@ use OCA\JMAP\JMAP\CalendarEvent\CalendarEvent;
 use OCA\JMAP\JMAP\Adapter\JmapCalendarEventAdapter;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CalDAV\CalDavBackend;
+use OCA\DAV\CardDAV\Sharing\Service as AddressBookSharingService;
+use OCA\DAV\CalDAV\Sharing\Service as CalendarSharingService;
 
 class JmapController extends ApiController
 {
@@ -36,6 +38,10 @@ class JmapController extends ApiController
     private $cardDavBackend;
     /** @var CalDavBackend */
     private $calDavBackend;
+    /** @var AddressBookSharingService */
+    private $addressBookSharingService;
+    /** @var CalendarSharingService */
+    private $calendarSharingService;
 
     private function init()
     {
@@ -60,11 +66,13 @@ class JmapController extends ApiController
             ),
             "AddressBooks" => new \OpenXPort\DataAccess\NextcloudAddressbookDataAccess(
                 $this->cardDavBackend,
-                $this->userSession
+                $this->userSession,
+                $this->addressBookSharingService
             ),
             "Calendars" => new \OpenXPort\DataAccess\NextcloudCalendarDataAccess(
                 $this->calDavBackend,
-                $this->userSession
+                $this->userSession,
+                $this->calendarSharingService
             ),
             "CalendarEvents" => new \OpenXPort\DataAccess\NextcloudCalendarEventDataAccess(
                 $this->calDavBackend,
@@ -148,6 +156,8 @@ class JmapController extends ApiController
         IUserSession $userSession,
         CardDavBackend $cardDavBackend,
         CalDavBackend $calDavBackend,
+        AddressBookSharingService $addressBookSharingService,
+        CalendarSharingService $calendarSharingService,
         $userId
     ) {
         parent::__construct($appName, $request);
@@ -175,6 +185,8 @@ class JmapController extends ApiController
         $this->groupManager = $groupManager;
         $this->cardDavBackend = $cardDavBackend;
         $this->calDavBackend = $calDavBackend;
+        $this->addressBookSharingService = $addressBookSharingService;
+        $this->calendarSharingService = $calendarSharingService;
     }
 
     /**
