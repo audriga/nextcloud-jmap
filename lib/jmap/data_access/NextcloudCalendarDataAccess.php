@@ -40,6 +40,13 @@ class NextcloudCalendarDataAccess extends AbstractDataAccess
         $calendars = $calendarsResult->fetchAll();
         $calendarsResult->closeCursor();
 
+        // getName()/getColor()/getSortOrder() expect these DAV-namespaced keys, matching get().
+        foreach ($calendars as &$calendar) {
+            $calendar['{DAV:}displayname'] = $calendar['displayname'];
+            $calendar['{http://apple.com/ns/ical/}calendar-color'] = $calendar['calendarcolor'];
+            $calendar['{http://apple.com/ns/ical/}calendar-order'] = $calendar['calendarorder'];
+        }
+
         return $calendars;
     }
 

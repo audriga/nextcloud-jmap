@@ -44,4 +44,29 @@ class NextcloudCalendarAdapterTest extends TestCase
 
         $this->assertNull($adapter->getIsVisible());
     }
+
+    public function testGetNameUsesDisplaynameWhenDavNamespacedKeyIsPresent(): void
+    {
+        $adapter = new NextcloudCalendarAdapter();
+        $adapter->setCalendar([
+            'id' => 'c1',
+            'uri' => 'mytestcal',
+            'displayname' => 'My Fancy Calendar',
+            '{DAV:}displayname' => 'My Fancy Calendar',
+        ]);
+
+        $this->assertSame('My Fancy Calendar', $adapter->getName());
+    }
+
+    public function testGetNameFallsBackToUriWithoutDavNamespacedKey(): void
+    {
+        $adapter = new NextcloudCalendarAdapter();
+        $adapter->setCalendar([
+            'id' => 'c1',
+            'uri' => 'mytestcal',
+            'displayname' => 'My Fancy Calendar',
+        ]);
+
+        $this->assertSame('mytestcal', $adapter->getName());
+    }
 }
