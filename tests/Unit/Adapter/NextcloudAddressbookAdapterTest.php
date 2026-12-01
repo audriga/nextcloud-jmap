@@ -17,4 +17,29 @@ class NextcloudAddressbookAdapterTest extends TestCase
 
         $this->assertSame('contacts', $adapter->getUri());
     }
+
+    public function testGetNameUsesDisplaynameWhenDavNamespacedKeyIsPresent(): void
+    {
+        $adapter = new NextcloudAddressbookAdapter();
+        $adapter->setAddressbook([
+            'id' => '4',
+            'uri' => 'mytestbook',
+            'displayname' => 'My Fancy Book',
+            '{DAV:}displayname' => 'My Fancy Book',
+        ]);
+
+        $this->assertSame('My Fancy Book', $adapter->getName());
+    }
+
+    public function testGetNameFallsBackToUriWithoutDavNamespacedKey(): void
+    {
+        $adapter = new NextcloudAddressbookAdapter();
+        $adapter->setAddressbook([
+            'id' => '4',
+            'uri' => 'mytestbook',
+            'displayname' => 'My Fancy Book',
+        ]);
+
+        $this->assertSame('mytestbook', $adapter->getName());
+    }
 }

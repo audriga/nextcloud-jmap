@@ -40,6 +40,11 @@ class NextcloudAddressbookDataAccess extends AbstractDataAccess
         $addressbooks = $addressbooksResult->fetchAll();
         $addressbooksResult->closeCursor();
 
+        // getName() expects the '{DAV:}displayname' key, matching get().
+        foreach ($addressbooks as &$addressbook) {
+            $addressbook['{DAV:}displayname'] = $addressbook['displayname'];
+        }
+
         return $addressbooks;
     }
 
