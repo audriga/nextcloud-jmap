@@ -11,13 +11,13 @@
             "version": "dev-next-gen",
             "source": {
                 "type": "git",
-                "url": "git@github.com:audriga/jmap-php-icalendar_vcard.git",
-                "reference": "4fcbe4948abf8e0052b449adde200810be23cb77"
+                "url": "https://github.com/audriga/jmap-php-icalendar_vcard.git",
+                "reference": "7be5eb3cceffb499d51c8523fe4eecf25aaaa633"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/audriga/jmap-php-icalendar_vcard/zipball/4fcbe4948abf8e0052b449adde200810be23cb77",
-                "reference": "4fcbe4948abf8e0052b449adde200810be23cb77",
+                "url": "https://api.github.com/repos/audriga/jmap-php-icalendar_vcard/zipball/7be5eb3cceffb499d51c8523fe4eecf25aaaa633",
+                "reference": "7be5eb3cceffb499d51c8523fe4eecf25aaaa633",
                 "shasum": ""
             },
             "require": {
@@ -66,7 +66,11 @@
                 "groupware",
                 "jmap"
             ],
-            "time": "2026-11-09T17:24:50+00:00"
+            "support": {
+                "source": "https://github.com/audriga/jmap-php-icalendar_vcard/tree/next-gen",
+                "issues": "https://github.com/audriga/jmap-php-icalendar_vcard/issues"
+            },
+            "time": "2026-12-01T11:47:45+00:00"
         },
         {
             "name": "audriga/jmap-openxport",
