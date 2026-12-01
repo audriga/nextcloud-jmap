@@ -15,7 +15,9 @@ class NextcloudCalendarAdapter extends AbstractAdapter
             "{" . CalDAVPlugin::NS_CALDAV . "}calendar-description" => $this->calendar["description"] ?? null,
             "{http://apple.com/ns/ical/}calendar-color" => $this->calendar["{http://apple.com/ns/ical/}calendar-color"] ?? null,
             "shareWith" => $this->calendar["shareWith"] ?? null,
-        ]);
+        ], function ($value) {
+            return $value !== null;
+        });
     }
 
     public function setCalendar($calendar)

@@ -19,7 +19,9 @@ class NextcloudAddressbookAdapter extends AbstractAdapter
             // TODO '{DAV:}displayname' => $this->addressbook['uri'],
             '{' . CardDAVPlugin::NS_CARDDAV . '}addressbook-description' => $this->addressbook['description'] ?? null,
             'shareWith' => $this->addressbook['shareWith'] ?? null,
-        ]);
+        ], function ($value) {
+            return $value !== null;
+        });
     }
 
     public function setAddressbook($addressbook)

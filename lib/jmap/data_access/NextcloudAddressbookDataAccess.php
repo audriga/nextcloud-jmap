@@ -190,7 +190,7 @@ class NextcloudAddressbookDataAccess extends AbstractDataAccess
             if (
                 is_null($bookToCreate) ||
                 !array_key_exists('uri', $bookToCreate) ||
-                strlen($bookToCreate['uri'] == 0)
+                strlen($bookToCreate['uri']) == 0
             ) {
                 $bookMap[$creationId] = false;
             } else {
