@@ -156,9 +156,9 @@ class JmapController extends ApiController
         IUserSession $userSession,
         CardDavBackend $cardDavBackend,
         CalDavBackend $calDavBackend,
-        AddressBookSharingService $addressBookSharingService,
-        CalendarSharingService $calendarSharingService,
-        $userId
+        $userId,
+        AddressBookSharingService $addressBookSharingService = null,
+        CalendarSharingService $calendarSharingService = null
     ) {
         parent::__construct($appName, $request);
         $this->userId = $userId;
