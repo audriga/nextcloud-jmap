@@ -22,8 +22,9 @@ class BasicAuthMiddleware extends Middleware
 
     public function beforeController($controller, $methodName)
     {
-        // Only apply to JMAP controller
-        if (get_class($controller) !== 'OCA\JMAP\Controller\JmapController') {
+        // Only apply to our own controllers
+        $ownControllers = ['OCA\JMAP\Controller\JmapController', 'OCA\JMAP\Controller\BlobController'];
+        if (!in_array(get_class($controller), $ownControllers, true)) {
             return;
         }
 

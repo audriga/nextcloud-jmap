@@ -62,9 +62,6 @@ class NextcloudSessionUtil extends SessionUtil
             $baseUrl = $protocol . $_SERVER['HTTP_HOST'] . dirname($requestPath);
         }
 
-        // No upload/download endpoints are implemented yet in this app.
-        // These are placeholder URLs so clients (e.g. Parula) that require
-        // non-empty, well-formed session URLs don't fail during setup.
         $uploadUrl = $baseUrl . '/upload?accountId={accountId}';
         $downloadUrl = $baseUrl . '/download?accountId={accountId}&blobId={blobId}&type={type}&name={name}';
 

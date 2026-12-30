@@ -12,6 +12,8 @@
 return [
     'routes' => [
         ['name' => 'jmap#session', 'url' => '/jmap', 'verb' => 'GET'],
-        ['name' => 'jmap#request', 'url' => '/jmap', 'verb' => 'POST']
+        ['name' => 'jmap#request', 'url' => '/jmap', 'verb' => 'POST'],
+        ['name' => 'blob#upload', 'url' => '/upload', 'verb' => 'POST'],
+        ['name' => 'blob#download', 'url' => '/download', 'verb' => 'GET']
     ]
 ];
